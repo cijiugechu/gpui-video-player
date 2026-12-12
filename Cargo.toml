@@ -19,7 +19,7 @@ gpui = ["dep:gpui", "dep:core-video"]
 gpui-pre = ["dep:gpui_pre", "dep:core-video-pre", "dep:objc2-core-foundation", "dep:objc2-core-video"]
 
 [dependencies]
-gpui = { version = "0.2", optional = true }
+gpui = { version = "0.3", optional = true }
 gpui_pre = { package = "gpui-pre", version = "=0.3.9", default-features = false, optional = true }
 gstreamer = "0.25"
 gstreamer-app = "0.25" # appsink
