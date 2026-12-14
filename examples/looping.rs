@@ -26,10 +26,7 @@ impl Render for LoopingExample {
 
 fn main() {
     env_logger::init();
-    #[cfg(feature = "gpui-pre")]
     let application = gpui_platform::application();
-    #[cfg(not(feature = "gpui-pre"))]
-    let application = gpui_video_player::gpui::Application::new();
     application.run(|cx: &mut App| {
         let uri = Url::from_file_path(
             PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("./assets/test1.mp4"),
@@ -41,7 +38,7 @@ fn main() {
                 focus: true,
                 ..Default::default()
             },
-            |_, cx| {
+            move |_, cx| {
                 let options = VideoOptions {
                     looping: Some(true),
                     ..VideoOptions::default()
@@ -50,7 +47,7 @@ fn main() {
                 cx.new(|_| LoopingExample::new(video))
             },
         )
-        .unwrap();
+        .detach_and_log_err(cx);
         cx.activate(true);
     });
 }

@@ -30,10 +30,7 @@ impl Render for ElementPlayerExample {
 
 fn main() {
     env_logger::init();
-    #[cfg(feature = "gpui-pre")]
     let application = gpui_platform::application();
-    #[cfg(not(feature = "gpui-pre"))]
-    let application = gpui_video_player::gpui::Application::new();
     application.run(|cx: &mut App| {
         let uri = Url::from_file_path(
             PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("./assets/test3.mp4"),
@@ -51,9 +48,12 @@ fn main() {
                             return;
                         }
                     };
-                    let window = match cx.open_window(WindowOptions::default(), |_, cx| {
-                        cx.new(|_| ElementPlayerExample::new(video))
-                    }) {
+                    let window = match cx
+                        .open_window(WindowOptions::default(), move |_, cx| {
+                            cx.new(|_| ElementPlayerExample::new(video))
+                        })
+                        .await
+                    {
                         Ok(window) => window,
                         Err(error) => {
                             log::error!("stress window creation failed: {error}");
@@ -83,21 +83,16 @@ fn main() {
                 focus: true,
                 ..Default::default()
             },
-            |_, cx| {
+            move |_, cx| {
                 let video = Video::new(&uri).expect("failed to create video");
                 cx.new(|_| ElementPlayerExample::new(video))
             },
         )
-        .unwrap();
+        .detach_and_log_err(cx);
         cx.activate(true);
     });
 }
 
 fn quit_stress(cx: &mut gpui_video_player::gpui::AsyncApp) {
-    #[cfg(feature = "gpui-pre")]
     cx.update(|cx| cx.quit());
-    #[cfg(not(feature = "gpui-pre"))]
-    if let Err(error) = cx.update(|cx| cx.quit()) {
-        log::error!("failed to quit stress application: {error}");
-    }
 }

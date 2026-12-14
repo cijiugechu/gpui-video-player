@@ -22,33 +22,24 @@ Add this to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-gpui = "0.2"
+gpui = "0.3"
+gpui_platform = { version = "0.3", features = ["font-kit", "wayland", "x11"] }
 gpui-video-player = "0.1.3"
 ```
 
-The default `gpui` feature uses GPUI 0.2. To use `gpui-pre` instead:
+The default `gpui` feature uses GPUI 0.3, also re-exported as
+`gpui_video_player::gpui`.
 
-```toml
-[dependencies]
-gpui = { package = "gpui-pre", version = "=0.3.9", default-features = false }
-gpui_platform = { package = "gpui-pre-platform", version = "=0.3.9", features = ["font-kit"] }
-gpui-video-player = { version = "0.1.3", default-features = false, features = ["gpui-pre"] }
-```
-
-If both features are enabled, `gpui-pre` takes precedence. Only the selected backend's
-types are supported by `VideoElement`; use the same GPUI package in your application.
-The selected backend is also re-exported as `gpui_video_player::gpui`.
-Keep `gpui-pre` and `gpui-pre-platform` pinned to the same exact version (`=0.3.9`)
-to avoid API/type mismatches during dependency updates. The platform dependency's
-`font-kit` feature enables the macOS text backend; consumers must enable it too
-(the library's dev-dependencies do not enable features in downstream applications).
+The platform dependency's `font-kit` feature enables the macOS text backend, and
+`wayland`/`x11` enable Linux window backends. Consumers must enable the features
+for their platform (the library's dev-dependencies do not enable features in
+downstream applications).
 
 ## Usage
 
 ### Basic Video Playback
 
-This example uses the `gpui-pre` dependencies above. With the default GPUI 0.2
-backend, replace `gpui_platform::application()` with `gpui::Application::new()`.
+This example uses the GPUI 0.3 dependencies above.
 Add `env_logger = "0.11"` and `url = "2"` to your application dependencies.
 
 ```rust
@@ -84,18 +75,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let video = Video::new(&uri)?;
     let application = gpui_platform::application();
     application.run(move |cx: &mut App| {
-        if let Err(error) = cx.open_window(
-            WindowOptions {
-                focus: true,
-                ..Default::default()
-            },
-            |_, cx| cx.new(|_| VideoPlayer { video }),
-        ) {
-            eprintln!("failed to open window: {error}");
-            cx.quit();
-            return;
-        }
-        cx.activate(true);
+        cx.spawn(async move |cx| {
+            if let Err(error) = cx.open_window(
+                WindowOptions {
+                    focus: true,
+                    ..Default::default()
+                },
+                move |_, cx| cx.new(|_| VideoPlayer { video }),
+            ).await {
+                eprintln!("failed to open window: {error}");
+                cx.update(|cx| cx.quit());
+                return;
+            }
+            cx.update(|cx| cx.activate(true));
+        }).detach();
     });
     Ok(())
 }
@@ -215,31 +208,27 @@ cargo run --example with_controls
 
 # Looping playback
 cargo run --example looping
-
-# Any example with gpui-pre
-cargo run --no-default-features --features gpui-pre --example video_player
 ```
 
-The `with_controls` example uses GPUI `div` controls so it can compile against
-both backends without introducing `gpui-component`'s separate GPUI types. Controls
+The `with_controls` example uses GPUI `div` controls. Controls
 support Tab/Shift-Tab navigation, Enter/Space activation, visible focus, and text
 labels. They are demonstration controls, not full `Button` replacements: native
 accessibility button roles and screen-reader actions are not implemented. For a
-production UI, use accessible components compatible with your selected backend.
+production UI, use accessible components compatible with GPUI 0.3.
 
 ## Platform Notes
 
 ### macOS
 
-For the gpui-pre backend, the Core Video bridge retains a separate reference for
+The Core Video bridge retains a separate reference for
 GPUI's scene. The source wrapper and scene each release their own reference;
 frame replacement and window teardown must release the scene's ownership.
 
 Run the ownership regression and real-window stress checks on a macOS desktop:
 
 ```bash
-cargo test --no-default-features --features gpui-pre --lib retained_pixel_buffer
-RUST_LOG=gpui_video_player::element=trace,video_player=info cargo run --no-default-features --features gpui-pre --example video_player -- --stress
+cargo test --lib retained_pixel_buffer
+RUST_LOG=gpui_video_player::element=trace,video_player=info cargo run --example video_player -- --stress
 ```
 
 The stress mode plays the bundled clip in 20 successive windows, closing each
@@ -258,6 +247,12 @@ a passing smoke test alone does not prove absence of lifetime bugs or leaks.
 ## Contributing
 
 Contributions are welcome! Please feel free to submit issues and pull requests.
+
+```bash
+cargo test
+cargo check --all-features
+cargo clippy --all-targets --all-features
+```
 
 ## License
 
