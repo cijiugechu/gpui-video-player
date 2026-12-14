@@ -121,17 +121,10 @@ impl Render for WithControlsExample {
             .on_key_down(|event, window, cx| {
                 if event.keystroke.key == "tab" {
                     cx.stop_propagation();
-                    #[cfg(feature = "gpui-pre")]
                     if event.keystroke.modifiers.shift {
                         window.focus_prev(cx);
                     } else {
                         window.focus_next(cx);
-                    }
-                    #[cfg(not(feature = "gpui-pre"))]
-                    if event.keystroke.modifiers.shift {
-                        window.focus_prev();
-                    } else {
-                        window.focus_next();
                     }
                 }
             })
@@ -180,37 +173,37 @@ impl Render for WithControlsExample {
 
 fn main() {
     env_logger::init();
-    #[cfg(feature = "gpui-pre")]
     let application = gpui_platform::application();
-    #[cfg(not(feature = "gpui-pre"))]
-    let application = gpui_video_player::gpui::Application::new();
     application.run(|cx: &mut App| {
         let uri = Url::from_file_path(
             PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("./assets/test3.mp4"),
         )
         .expect("invalid file path");
 
-        if let Err(error) = cx.open_window(
-            WindowOptions {
-                focus: true,
-                ..Default::default()
-            },
-            |window, cx| {
-                let video = Video::new(&uri).expect("failed to create video");
-                cx.new(|cx| {
-                    let view = WithControlsExample::new(video, cx);
-                    #[cfg(feature = "gpui-pre")]
-                    window.focus(&view.focus_handle, cx);
-                    #[cfg(not(feature = "gpui-pre"))]
-                    window.focus(&view.focus_handle);
-                    view
-                })
-            },
-        ) {
-            log::error!("failed to open controls window: {error}");
-            cx.quit();
-            return;
-        }
-        cx.activate(true);
+        cx.spawn(async move |cx| {
+            if let Err(error) = cx
+                .open_window(
+                    WindowOptions {
+                        focus: true,
+                        ..Default::default()
+                    },
+                    move |window, cx| {
+                        let video = Video::new(&uri).expect("failed to create video");
+                        cx.new(|cx| {
+                            let view = WithControlsExample::new(video, cx);
+                            window.focus(&view.focus_handle, cx);
+                            view
+                        })
+                    },
+                )
+                .await
+            {
+                log::error!("failed to open controls window: {error}");
+                cx.update(|cx| cx.quit());
+                return;
+            }
+            cx.update(|cx| cx.activate(true));
+        })
+        .detach();
     });
 }

@@ -38,19 +38,16 @@
 //! }
 //!
 //! fn main() {
-//! #   #[cfg(feature = "gpui-pre")]
-//! #   let application = gpui_platform::application();
-//! #   #[cfg(not(feature = "gpui-pre"))]
-//!     let application = gpui_video_player::gpui::Application::new();
+//!     let application = gpui_platform::application();
 //!     application.run(|cx: &mut App| {
 //!         let uri = Url::from_file_path(
 //!             PathBuf::from("./video.mp4")
 //!         ).expect("invalid file path");
 //!
-//!         cx.open_window(WindowOptions::default(), |_, cx| {
+//!         cx.open_window(WindowOptions::default(), move |_, cx| {
 //!             let video = Video::new(&uri).expect("failed to create video");
 //!             cx.new(|_| VideoPlayer { video })
-//!         }).unwrap();
+//!         }).detach_and_log_err(cx);
 //!     });
 //! }
 //! ```
@@ -76,24 +73,21 @@
 
 //! # GPUI Backend
 //!
-//! The default `gpui` feature uses GPUI 0.2. For gpui-pre 0.3.9, disable default
-//! features and enable `gpui-pre`. If both are enabled, `gpui-pre` takes precedence.
-//! The selected backend is re-exported as [`gpui`].
+//! The default `gpui` feature uses GPUI 0.3, re-exported as [`gpui`].
+//! Applications use `gpui_platform` 0.3 to initialize the platform backend.
 
-#[cfg(not(any(feature = "gpui", feature = "gpui-pre")))]
-compile_error!("enable either the `gpui` (default) or `gpui-pre` feature");
+#[cfg(not(feature = "gpui"))]
+compile_error!("enable the `gpui` feature (enabled by default)");
 
-#[cfg(all(feature = "gpui", not(feature = "gpui-pre")))]
+#[cfg(feature = "gpui")]
 pub use gpui;
-#[cfg(feature = "gpui-pre")]
-pub use gpui_pre as gpui;
 
-#[cfg(any(feature = "gpui", feature = "gpui-pre"))]
+#[cfg(feature = "gpui")]
 mod element;
 mod error;
 mod video;
 
-#[cfg(any(feature = "gpui", feature = "gpui-pre"))]
+#[cfg(feature = "gpui")]
 pub use element::{VideoElement, video};
 pub use error::Error;
 pub use video::{Position, Video, VideoOptions};

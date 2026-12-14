@@ -10,11 +10,7 @@ use core_foundation::{
 use core_video::pixel_buffer::{CVPixelBuffer, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange};
 #[cfg(target_os = "macos")]
 use core_video::r#return::kCVReturnSuccess;
-#[cfg(all(target_os = "macos", feature = "gpui-pre"))]
-use core_video_pre as core_video;
-use gpui::{
-    Element, ElementId, GlobalElementId, InspectorElementId, IntoElement, LayoutId, Window,
-};
+use gpui::{Element, ElementId, GlobalElementId, InspectorElementId, LayoutId, Window};
 use std::sync::Arc;
 use yuv::{YuvBiPlanarImage, YuvConversionMode, YuvRange, YuvStandardMatrix, yuv_nv12_to_bgra};
 
@@ -140,17 +136,8 @@ impl VideoElement {
             let prev_image: Option<Arc<gpui::RenderImage>> =
                 last_render_image.update(cx, |this, _| this.replace(render_image.clone()));
 
-            #[cfg(feature = "gpui-pre")]
             let paint_result = window.paint_image(
                 bounds,
-                dest_bounds,
-                gpui::Corners::default(),
-                render_image.clone(),
-                0,
-                false,
-            );
-            #[cfg(not(feature = "gpui-pre"))]
-            let paint_result = window.paint_image(
                 dest_bounds,
                 gpui::Corners::default(),
                 render_image.clone(),
@@ -269,7 +256,6 @@ impl VideoElement {
         }
 
         let dest_bounds = self.fitted_bounds(bounds, frame_width, frame_height);
-        #[cfg(feature = "gpui-pre")]
         let Some(pixel_buffer) = retain_pixel_buffer(&pixel_buffer) else {
             return false;
         };
@@ -475,20 +461,12 @@ impl Element for VideoElement {
     }
 }
 
-impl IntoElement for VideoElement {
-    type Element = Self;
-
-    fn into_element(self) -> Self::Element {
-        self
-    }
-}
-
 /// Helper function to create a video element
 pub fn video(video: Video) -> VideoElement {
     VideoElement::new(video)
 }
 
-#[cfg(all(target_os = "macos", feature = "gpui-pre"))]
+#[cfg(target_os = "macos")]
 fn retain_pixel_buffer(
     buffer: &CVPixelBuffer,
 ) -> Option<objc2_core_foundation::CFRetained<objc2_core_video::CVPixelBuffer>> {
@@ -507,7 +485,7 @@ fn retain_pixel_buffer(
     Some(unsafe { objc2_core_foundation::CFRetained::retain(ptr) })
 }
 
-#[cfg(all(test, target_os = "macos", feature = "gpui-pre"))]
+#[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::*;
 
