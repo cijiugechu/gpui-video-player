@@ -31,7 +31,7 @@ thiserror = "2"
 url = "2" # media uri
 parking_lot = "0.13"
 image = { version = "0.25", default-features = false, features = ["png", "gif", "webp"] }
-smallvec = "1"
+smallvec = "2"
 yuv = "0.8"
 
 [target.'cfg(target_os = "macos")'.dependencies]
